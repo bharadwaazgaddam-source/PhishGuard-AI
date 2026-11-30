@@ -14,8 +14,9 @@ PhishGuard-AI separates responsibilities across three independent local services
 
 ### Core Security Principles
 - **ML & LLM Separation:** Phishing verdicts and scores come strictly from the deterministic Scikit-learn pipeline and technical analyzers. Gemini is used solely for human-readable threat explanations and the cybersecurity assistant—never with raw attachments or unnecessary sensitive data.
+- **Prompt-Injection Protection (Gemini):** Untrusted email bodies, headers, and extracted URLs passed to Gemini for threat explanations or chatbot context are strictly isolated from system instructions using explicit untrusted-data boundaries, preventing malicious email text from overriding assistant behavior or leaking server prompts/secrets.
 - **Zero-Execution Policy:** Uploaded `.eml` files are parsed in memory for headers, text, and attachment hashes/metadata only. Attachments are never executed or written to executable paths, and submitted URLs are never visited or crawled automatically.
-- **Honest Auth & ML Reporting:** `SPF`, `DKIM`, and `DMARC` results clearly distinguish verified checks from missing/unavailable evidence (e.g., raw text scans without email headers). ML models are evaluated with real precision, recall, F1-score, and confusion matrices.
+- **Honest Auth, Detection & ML Reporting:** `SPF`, `DKIM`, and `DMARC` results clearly distinguish verified checks from missing/unavailable evidence (e.g., raw text scans without email headers). ML models are evaluated with real precision, recall, F1-score, and confusion matrices, and the system must never fabricate detection results, confidence scores, or model evaluation metrics.
 
 ---
 
