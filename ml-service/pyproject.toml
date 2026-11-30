@@ -1,0 +1,9 @@
+[project]
+name = "phishguard-ai-ml-service"
+version = "0.1.0"
+description = "PhishGuard-AI FastAPI phishing classification and passive email inspection service"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
