@@ -1,0 +1,51 @@
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/jetbrains-mono/600.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+
+  /* Dark navy cybersecurity surfaces */
+  --pg-bg-navy: #090d16;
+  --pg-surface: #111827;
+  --pg-card: #161f31;
+  --pg-border: #243047;
+
+  /* Brand & interactive accents */
+  --pg-cta-blue: #3b82f6;
+  --pg-cta-blue-hover: #2563eb;
+  --pg-accent-cyan: #06b6d4;
+  --pg-accent-teal: #14b8a6;
+
+  /* Semantic verdict colors */
+  --pg-verdict-safe: #10b981;
+  --pg-verdict-warn: #f59e0b;
+  --pg-verdict-danger: #ef4444;
+
+  /* Typography */
+  --pg-text-primary: #f1f5f9;
+  --pg-text-muted: #94a3b8;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--pg-bg-navy);
+    color: var(--pg-text-primary);
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+
+  code,
+  pre,
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+  }
+}
