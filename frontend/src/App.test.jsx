@@ -1,22 +1,35 @@
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as authApi from './api/authApi';
 import { AppRoutes } from './App';
 import { AuthProvider } from './context/AuthContext';
+import { DemoSessionProvider } from './context/DemoSessionContext';
+
+beforeAll(() => {
+  if (!globalThis.ResizeObserver) {
+    globalThis.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
+});
 
 function renderWithRouter(initialEntries = ['/']) {
   return render(
     <MemoryRouter initialEntries={initialEntries}>
       <AuthProvider initialUser={null}>
-        <AppRoutes />
+        <DemoSessionProvider>
+          <AppRoutes />
+        </DemoSessionProvider>
       </AuthProvider>
     </MemoryRouter>,
   );
 }
 
-describe('M3 Routing, Landing Page & Authentication Shells', () => {
+describe('M3/M4 Routing, Landing Page & Authentication Shells', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     window.sessionStorage.clear();
@@ -37,7 +50,7 @@ describe('M3 Routing, Landing Page & Authentication Shells', () => {
     ).toBeInTheDocument();
   });
 
-  it('redirects unauthenticated access to /dashboard to /login', () => {
+  it('redirects unauthenticated access to protected routes to /login', () => {
     renderWithRouter(['/dashboard']);
     expect(
       screen.getByRole('heading', { name: 'Sign in to PhishGuard AI' }),
@@ -52,9 +65,9 @@ describe('M3 Routing, Landing Page & Authentication Shells', () => {
     );
 
     expect(
-      screen.getByRole('heading', { name: 'Analyst Workspace' }),
+      screen.getByRole('heading', { name: 'Threat Overview' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Demo Analyst Session Active/i)).toBeInTheDocument();
+    expect(screen.getByText(/Simulated Demo Mode/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(
@@ -130,7 +143,7 @@ describe('M3 Routing, Landing Page & Authentication Shells', () => {
       });
     });
     expect(
-      screen.getByRole('heading', { name: 'Analyst Workspace' }),
+      await screen.findByRole('heading', { name: 'Threat Overview' }),
     ).toBeInTheDocument();
   });
 });

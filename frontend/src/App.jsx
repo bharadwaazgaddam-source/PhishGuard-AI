@@ -1,10 +1,13 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute, PublicOnlyRoute } from './components/auth/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
+import { DemoSessionProvider } from './context/DemoSessionContext';
+import DashboardPage from './pages/DashboardPage';
+import HistoryPage from './pages/HistoryPage';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
-import WorkspacePlaceholderPage from './pages/WorkspacePlaceholderPage';
+import ScannerPage from './pages/ScannerPage';
 
 export function AppRoutes() {
   return (
@@ -30,7 +33,23 @@ export function AppRoutes() {
         path="/dashboard"
         element={
           <ProtectedRoute>
-            <WorkspacePlaceholderPage />
+            <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/scanner"
+        element={
+          <ProtectedRoute>
+            <ScannerPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/history"
+        element={
+          <ProtectedRoute>
+            <HistoryPage />
           </ProtectedRoute>
         }
       />
@@ -43,7 +62,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppRoutes />
+        <DemoSessionProvider>
+          <AppRoutes />
+        </DemoSessionProvider>
       </AuthProvider>
     </BrowserRouter>
   );
