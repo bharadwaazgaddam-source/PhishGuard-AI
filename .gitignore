@@ -32,6 +32,9 @@ ENV/
 ml-service/training/datasets/*.csv
 ml-service/training/datasets/*.jsonl
 !ml-service/training/datasets/.gitkeep
+ml-service/artifacts/*.joblib
+ml-service/artifacts/*.metadata.json
+!ml-service/artifacts/.gitkeep
 
 # OS & Editor files
 .DS_Store
