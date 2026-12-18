@@ -1,13 +1,23 @@
-import { AlertTriangle, Info, ShieldQuestion } from 'lucide-react';
+import { useState } from 'react';
+import { AlertTriangle, Check, Copy, Info, ShieldQuestion } from 'lucide-react';
 import { defangUrl } from '../../utils/urlFormatter';
 import { getAuthPostureMeta } from '../../utils/verdictHelpers';
-import { Badge, Card, RiskGauge } from '../common';
+import { Badge, Button, Card, RiskGauge } from '../common';
+
+function getHostTypeLabel(parsedUrl) {
+  if (!parsedUrl) return 'Domain';
+  if (parsedUrl.isIpHost) return 'IP Address';
+  if (parsedUrl.hasPunycode) return 'Punycode Domain';
+  return 'Standard Domain';
+}
 
 /**
  * Displays passive URL or email scan results with non-clickable defanged URLs
  * and honest authentication posture indicators.
  */
 export default function ScanResultCard({ scan }) {
+  const [copyStatus, setCopyStatus] = useState(null);
+
   if (!scan) {
     return null;
   }
@@ -20,6 +30,19 @@ export default function ScanResultCard({ scan }) {
   const spfMeta = getAuthPostureMeta(scan.authPosture?.spf);
   const dkimMeta = getAuthPostureMeta(scan.authPosture?.dkim);
   const dmarcMeta = getAuthPostureMeta(scan.authPosture?.dmarc);
+
+  const handleCopyDefanged = async (safeUrl, idx) => {
+    try {
+      if (!navigator?.clipboard?.writeText) {
+        setCopyStatus({ idx, state: 'error', text: 'Clipboard unavailable' });
+        return;
+      }
+      await navigator.clipboard.writeText(safeUrl);
+      setCopyStatus({ idx, state: 'copied', text: 'Copied' });
+    } catch {
+      setCopyStatus({ idx, state: 'error', text: 'Copy failed' });
+    }
+  };
 
   return (
     <Card
@@ -68,19 +91,82 @@ export default function ScanResultCard({ scan }) {
                 Defanged URL{defangedUrls.length > 1 ? 's' : ''} (Non-clickable)
               </p>
               {defangedUrls.length > 0 ? (
-                <ul className="space-y-1.5">
-                  {defangedUrls.map((safeUrl, idx) => (
-                    <li key={`${safeUrl}-${idx}`}>
-                      <code className="block w-full rounded-lg border border-cyber-border bg-cyber-surface px-3 py-2 font-mono text-xs text-cyber-accent break-all select-all">
-                        {safeUrl}
-                      </code>
-                    </li>
-                  ))}
+                <ul className="space-y-2">
+                  {defangedUrls.map((safeUrl, idx) => {
+                    const isCopied =
+                      copyStatus?.idx === idx && copyStatus?.state === 'copied';
+                    const isCopyErr =
+                      copyStatus?.idx === idx && copyStatus?.state === 'error';
+
+                    return (
+                      <li
+                        key={`${safeUrl}-${idx}`}
+                        className="flex flex-col sm:flex-row sm:items-center gap-2"
+                      >
+                        <code className="flex-1 block w-full rounded-lg border border-cyber-border bg-cyber-surface px-3 py-2 font-mono text-xs text-cyber-accent break-all select-all">
+                          {safeUrl}
+                        </code>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          aria-label={`Copy defanged URL ${safeUrl}`}
+                          leftIcon={
+                            isCopied ? (
+                              <Check className="h-3.5 w-3.5 text-cyber-safe" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )
+                          }
+                          onClick={() => handleCopyDefanged(safeUrl, idx)}
+                        >
+                          {isCopied
+                            ? 'Copied'
+                            : isCopyErr
+                              ? copyStatus.text
+                              : 'Copy Defanged'}
+                        </Button>
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : (
                 <p className="text-xs text-cyber-muted">No URLs recorded.</p>
               )}
             </div>
+
+            {scan.parsedUrl && (
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wider text-cyber-muted mb-1.5">
+                  Parsed URL Structure
+                </p>
+                <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+                  <div className="rounded-lg border border-cyber-border bg-cyber-surface px-3 py-2">
+                    <dt className="text-cyber-muted">Protocol</dt>
+                    <dd className="mt-0.5 font-mono text-cyber-text">
+                      {scan.parsedUrl.protocol || '—'}
+                    </dd>
+                  </div>
+                  <div className="rounded-lg border border-cyber-border bg-cyber-surface px-3 py-2">
+                    <dt className="text-cyber-muted">Hostname</dt>
+                    <dd className="mt-0.5 font-mono text-cyber-text break-all">
+                      {scan.parsedUrl.hostname || '—'}
+                    </dd>
+                  </div>
+                  <div className="rounded-lg border border-cyber-border bg-cyber-surface px-3 py-2">
+                    <dt className="text-cyber-muted">Path</dt>
+                    <dd className="mt-0.5 font-mono text-cyber-text break-all">
+                      {scan.parsedUrl.pathname || '/'}
+                    </dd>
+                  </div>
+                  <div className="rounded-lg border border-cyber-border bg-cyber-surface px-3 py-2">
+                    <dt className="text-cyber-muted">Host Type</dt>
+                    <dd className="mt-0.5 font-medium text-cyber-text">
+                      {getHostTypeLabel(scan.parsedUrl)}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            )}
 
             <div>
               <p className="text-xs font-medium uppercase tracking-wider text-cyber-muted mb-1.5">

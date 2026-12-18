@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link2, ScanSearch } from 'lucide-react';
+import { Link2, RotateCcw, ScanSearch } from 'lucide-react';
 import * as scanApi from '../api/scanApi';
 import { Badge, Button, Card, Input } from '../components/common';
 import WorkspaceLayout from '../components/layout/WorkspaceLayout';
@@ -73,6 +73,12 @@ export default function ScannerPage() {
     }
   };
 
+  const handleReset = () => {
+    setUrlInput('');
+    setError(null);
+    setLatestScan(null);
+  };
+
   return (
     <WorkspaceLayout
       title="URL Scanner"
@@ -122,13 +128,25 @@ export default function ScannerPage() {
               ))}
             </div>
 
-            <Button
-              type="submit"
-              loading={loading}
-              leftIcon={<ScanSearch className="h-4 w-4" />}
-            >
-              {isDemoSession ? 'Run Simulated Check' : 'Scan URL'}
-            </Button>
+            <div className="flex items-center gap-2">
+              {(urlInput || latestScan || error) && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  leftIcon={<RotateCcw className="h-4 w-4" />}
+                  onClick={handleReset}
+                >
+                  Clear
+                </Button>
+              )}
+              <Button
+                type="submit"
+                loading={loading}
+                leftIcon={<ScanSearch className="h-4 w-4" />}
+              >
+                {isDemoSession ? 'Run Simulated Check' : 'Scan URL'}
+              </Button>
+            </div>
           </div>
         </form>
       </Card>

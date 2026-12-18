@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import * as scanApi from '../api/scanApi';
 import { Badge, Button, Card, EmptyState, Input, Modal } from '../components/common';
 import WorkspaceLayout from '../components/layout/WorkspaceLayout';
@@ -125,6 +125,18 @@ export default function HistoryPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 leftIcon={<Search className="h-4 w-4" />}
+                rightElement={
+                  searchQuery ? (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Clear search"
+                      className="rounded p-1 text-cyber-muted hover:text-cyber-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyber-accent"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null
+                }
               />
             </div>
 
@@ -152,6 +164,14 @@ export default function HistoryPage() {
                 );
               })}
             </div>
+          </div>
+
+          <div className="text-xs text-cyber-muted" aria-live="polite">
+            {isDemoSession
+              ? `Showing ${scans.length} of ${demoScans.length} simulated scan${demoScans.length === 1 ? '' : 's'}`
+              : !backendState.loading && !backendState.error
+                ? `Showing ${scans.length} scan${scans.length === 1 ? '' : 's'}`
+                : null}
           </div>
 
           {!isDemoSession && backendState.error ? (

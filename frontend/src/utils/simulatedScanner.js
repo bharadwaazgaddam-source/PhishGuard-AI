@@ -34,9 +34,25 @@ export function simulateUrlScan(rawUrl) {
   }
 
   const trimmed = rawUrl.trim();
+  const schemeMatch = trimmed.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
+  if (schemeMatch) {
+    const rawScheme = schemeMatch[1].toLowerCase();
+    if (!['http', 'https', 'hxxp', 'hxxps'].includes(rawScheme)) {
+      return {
+        ok: false,
+        error:
+          'Unsupported URL scheme. Only HTTP and HTTPS URLs are supported for passive inspection.',
+      };
+    }
+  }
+
   const parsed = parseUrlSafely(trimmed);
 
-  if (!parsed.valid || !parsed.hostname) {
+  if (
+    !parsed.valid ||
+    !parsed.hostname ||
+    !['http:', 'https:'].includes(parsed.protocol)
+  ) {
     return {
       ok: false,
       error: 'Unable to parse URL structure. Provide a valid hostname or URL.',

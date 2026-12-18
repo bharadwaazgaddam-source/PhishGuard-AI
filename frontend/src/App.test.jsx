@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as authApi from './api/authApi';
 import { AppRoutes } from './App';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, DEMO_ANALYST_USER } from './context/AuthContext';
 import { DemoSessionProvider } from './context/DemoSessionContext';
 
 beforeAll(() => {
@@ -17,10 +17,10 @@ beforeAll(() => {
   }
 });
 
-function renderWithRouter(initialEntries = ['/']) {
+function renderWithRouter(initialEntries = ['/'], initialUser = null) {
   return render(
     <MemoryRouter initialEntries={initialEntries}>
-      <AuthProvider initialUser={null}>
+      <AuthProvider initialUser={initialUser}>
         <DemoSessionProvider>
           <AppRoutes />
         </DemoSessionProvider>
@@ -29,17 +29,17 @@ function renderWithRouter(initialEntries = ['/']) {
   );
 }
 
-describe('M3/M4 Routing, Landing Page & Authentication Shells', () => {
+describe('M3–M5 Routing, Landing Page & Authentication Shells', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     window.sessionStorage.clear();
   });
 
-  it('renders LandingPage at / with hero, features, CTAs, and footer', () => {
+  it('renders LandingPage at / with hero, features, CTAs, and footer', async () => {
     renderWithRouter(['/']);
 
     expect(
-      screen.getByRole('heading', { name: /explainable phishing detection/i }),
+      await screen.findByRole('heading', { name: /explainable phishing detection/i }),
     ).toBeInTheDocument();
     expect(screen.getByText('Email Header & Auth Triage')).toBeInTheDocument();
     expect(
@@ -50,28 +50,83 @@ describe('M3/M4 Routing, Landing Page & Authentication Shells', () => {
     ).toBeInTheDocument();
   });
 
-  it('redirects unauthenticated access to protected routes to /login', () => {
+  it('redirects unauthenticated access to protected routes to /login', async () => {
     renderWithRouter(['/dashboard']);
     expect(
-      screen.getByRole('heading', { name: 'Sign in to PhishGuard AI' }),
+      await screen.findByRole('heading', { name: 'Sign in to PhishGuard AI' }),
     ).toBeInTheDocument();
   });
 
-  it('supports Demo Analyst Mode from Login and signs out cleanly', () => {
-    renderWithRouter(['/login']);
+  it('redirects already-authenticated users away from /login and /register via PublicOnlyRoute', async () => {
+    renderWithRouter(['/login'], DEMO_ANALYST_USER);
+    expect(
+      await screen.findByRole('heading', { name: 'Threat Overview' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+
+    renderWithRouter(['/register'], DEMO_ANALYST_USER);
+    expect(
+      await screen.findAllByRole('heading', { name: 'Threat Overview' }, { timeout: 5000 }),
+    ).not.toHaveLength(0);
+  });
+
+  it('preserves return location after redirecting from /scanner to /login', async () => {
+    renderWithRouter(['/scanner'], null);
+    expect(
+      await screen.findByRole('heading', { name: 'Sign in to PhishGuard AI' }),
+    ).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole('button', { name: /Continue as Demo Analyst/i }),
     );
+    expect(
+      await screen.findByRole('heading', { name: 'URL Scanner' }),
+    ).toBeInTheDocument();
+  });
+
+  it('restores Demo Analyst session from sessionStorage on AuthProvider mount', async () => {
+    window.sessionStorage.setItem(
+      'phishguard_demo_analyst_session',
+      JSON.stringify({ isDemoSession: true }),
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/dashboard']}>
+        <AuthProvider>
+          <DemoSessionProvider>
+            <AppRoutes />
+          </DemoSessionProvider>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
 
     expect(
-      screen.getByRole('heading', { name: 'Threat Overview' }),
+      await screen.findByRole('heading', { name: 'Threat Overview' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Simulated Demo Mode/i)).toBeInTheDocument();
+  });
+
+  it('redirects unknown routes to /', async () => {
+    renderWithRouter(['/non-existent-route']);
+    expect(
+      await screen.findByRole('heading', { name: /explainable phishing detection/i }),
+    ).toBeInTheDocument();
+  });
+
+  it('supports Demo Analyst Mode from Login and signs out cleanly', async () => {
+    renderWithRouter(['/login']);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Continue as Demo Analyst/i }),
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'Threat Overview' }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Simulated Demo Mode/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(
-      screen.getByRole('heading', { name: 'Sign in to PhishGuard AI' }),
+      await screen.findByRole('heading', { name: 'Sign in to PhishGuard AI' }),
     ).toBeInTheDocument();
   });
 
@@ -84,7 +139,7 @@ describe('M3/M4 Routing, Landing Page & Authentication Shells', () => {
 
     renderWithRouter(['/login']);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign In' }));
     expect(screen.getByText('Email address is required.')).toBeInTheDocument();
     expect(screen.getByText('Password is required.')).toBeInTheDocument();
 
@@ -119,7 +174,9 @@ describe('M3/M4 Routing, Landing Page & Authentication Shells', () => {
 
     renderWithRouter(['/register']);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create Account' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Create Account' }),
+    );
     expect(screen.getByText('Full name is required.')).toBeInTheDocument();
     expect(screen.getByText('Email address is required.')).toBeInTheDocument();
     expect(screen.getByText('Password is required.')).toBeInTheDocument();

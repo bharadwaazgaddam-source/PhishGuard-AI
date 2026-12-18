@@ -63,9 +63,11 @@ export default function ScanHistoryList({
           </thead>
           <tbody className="divide-y divide-cyber-border/70">
             {scans.map((scan) => {
-              const firstUrl = Array.isArray(scan.urls) && scan.urls[0]
-                ? defangUrl(scan.urls[0]) || scan.urls[0]
-                : null;
+              const firstUrl =
+                Array.isArray(scan.urls) && scan.urls[0]
+                  ? defangUrl(scan.urls[0]) || scan.urls[0]
+                  : null;
+              const inspectLabel = `Inspect ${scan.subject || 'scan'}`;
 
               return (
                 <tr
@@ -77,12 +79,22 @@ export default function ScanHistoryList({
                       <span className="font-medium text-cyber-text truncate">
                         {scan.subject || 'Untitled Scan'}
                       </span>
+                      {scan.sourceType && (
+                        <Badge variant="neutral" size="sm">
+                          {String(scan.sourceType).toUpperCase()}
+                        </Badge>
+                      )}
                       {scan.isSimulated && (
                         <Badge variant="warn" size="sm">
                           Simulated
                         </Badge>
                       )}
                     </div>
+                    {scan.sender && (
+                      <p className="mt-0.5 text-xs text-cyber-muted truncate">
+                        From: {scan.sender}
+                      </p>
+                    )}
                     {firstUrl && (
                       <p className="mt-0.5 font-mono text-xs text-cyber-accent truncate">
                         {truncateUrl(firstUrl, 58)}
@@ -103,6 +115,7 @@ export default function ScanHistoryList({
                       <Button
                         variant="ghost"
                         size="sm"
+                        aria-label={inspectLabel}
                         leftIcon={<Eye className="h-3.5 w-3.5" />}
                         onClick={() => onSelectScan(scan)}
                       >
@@ -120,9 +133,11 @@ export default function ScanHistoryList({
       {/* Mobile Cards */}
       <div className="md:hidden space-y-3">
         {scans.map((scan) => {
-          const firstUrl = Array.isArray(scan.urls) && scan.urls[0]
-            ? defangUrl(scan.urls[0]) || scan.urls[0]
-            : null;
+          const firstUrl =
+            Array.isArray(scan.urls) && scan.urls[0]
+              ? defangUrl(scan.urls[0]) || scan.urls[0]
+              : null;
+          const inspectLabel = `Inspect ${scan.subject || 'scan'}`;
 
           return (
             <article
@@ -133,12 +148,24 @@ export default function ScanHistoryList({
                 <p className="text-sm font-medium text-cyber-text">
                   {scan.subject || 'Untitled Scan'}
                 </p>
-                {scan.isSimulated && (
-                  <Badge variant="warn" size="sm">
-                    Simulated
-                  </Badge>
-                )}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {scan.sourceType && (
+                    <Badge variant="neutral" size="sm">
+                      {String(scan.sourceType).toUpperCase()}
+                    </Badge>
+                  )}
+                  {scan.isSimulated && (
+                    <Badge variant="warn" size="sm">
+                      Simulated
+                    </Badge>
+                  )}
+                </div>
               </div>
+              {scan.sender && (
+                <p className="text-xs text-cyber-muted truncate">
+                  From: {scan.sender}
+                </p>
+              )}
               {firstUrl && (
                 <p className="font-mono text-xs text-cyber-accent break-all">
                   {truncateUrl(firstUrl, 64)}
@@ -155,6 +182,7 @@ export default function ScanHistoryList({
                   <Button
                     variant="outline"
                     size="sm"
+                    aria-label={inspectLabel}
                     onClick={() => onSelectScan(scan)}
                   >
                     Inspect

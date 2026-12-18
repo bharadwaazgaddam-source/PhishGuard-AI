@@ -20,6 +20,36 @@ describe('simulateUrlScan', () => {
     });
   });
 
+  it('rejects dangerous and unsupported URL schemes', () => {
+    const schemes = [
+      'javascript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      'file:///etc/passwd',
+      'vbscript:msgbox(1)',
+      'ftp://files.example/archive.zip',
+    ];
+    for (const url of schemes) {
+      expect(simulateUrlScan(url)).toEqual({
+        ok: false,
+        error:
+          'Unsupported URL scheme. Only HTTP and HTTPS URLs are supported for passive inspection.',
+      });
+    }
+  });
+
+  it('accepts HTTP, HTTPS, and defanged hxxp/hxxps URLs and returns parsedUrl structure', () => {
+    const res = simulateUrlScan('hxxps://portal[.]example/auth/login');
+    expect(res.ok).toBe(true);
+    expect(res.scan.parsedUrl).toEqual({
+      defanged: 'hxxps://portal[.]example/auth/login',
+      hostname: 'portal.example',
+      protocol: 'https:',
+      pathname: '/auth/login',
+      isIpHost: false,
+      hasPunycode: false,
+    });
+  });
+
   it('produces deterministic simulated output with defanged URL and unavailable auth posture', () => {
     const first = simulateUrlScan('http://192.0.2.42/login/verify');
     const second = simulateUrlScan('http://192.0.2.42/login/verify');
