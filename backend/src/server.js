@@ -51,6 +51,10 @@ async function startServer() {
     jsonLimit: env.JSON_BODY_LIMIT,
     rateLimitWindowMs: env.RATE_LIMIT_WINDOW_MS,
     rateLimitMax: env.RATE_LIMIT_MAX,
+    authRateLimitMax: env.AUTH_RATE_LIMIT_MAX,
+    jwtSecret: env.JWT_SECRET,
+    jwtExpiresIn: env.JWT_EXPIRES_IN,
+    isProduction: env.NODE_ENV === 'production',
   });
 
   server = app.listen(env.PORT, () => {

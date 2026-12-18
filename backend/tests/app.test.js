@@ -39,6 +39,7 @@ describe('M6 Express Core, Security Middleware & Config', () => {
 
       expect(() =>
         loadEnv({
+          NODE_ENV: 'test',
           PORT: '5000',
           MONGO_URI: 'mongodb://127.0.0.1:27017/phishguard_test',
           CORS_ORIGIN: '*',

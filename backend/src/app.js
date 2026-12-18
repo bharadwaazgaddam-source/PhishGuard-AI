@@ -2,8 +2,13 @@ import cors from 'cors';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import { createAuthController } from './controllers/authController.js';
+import { createAuthMiddleware } from './middleware/authMiddleware.js';
 import { AppError, errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { createOriginGuard } from './middleware/originGuard.js';
+import { createAuthRouter } from './routes/authRoutes.js';
 import { createHealthRouter } from './routes/healthRoutes.js';
+import { createAuthService } from './services/authService.js';
 
 /**
  * Build and configure the Express application without starting the HTTP listener.
@@ -13,6 +18,11 @@ export function createApp({
   jsonLimit = '100kb',
   rateLimitWindowMs = 900000,
   rateLimitMax = 100,
+  authRateLimitMax = 15,
+  jwtSecret,
+  jwtExpiresIn = '1d',
+  isProduction = false,
+  userRepository,
   checkDbStatus,
   registerExtraRoutes = null,
 } = {}) {
@@ -56,11 +66,33 @@ export function createApp({
     },
   });
 
+  const authService = createAuthService({
+    jwtSecret,
+    jwtExpiresIn,
+    ...(userRepository ? { userRepository } : {}),
+  });
+  const authController = createAuthController({ authService, isProduction });
+  const authenticate = createAuthMiddleware({
+    jwtSecret,
+    findUserById: authService.findUserById,
+  });
+  const originGuard = createOriginGuard(corsOrigins);
+
   app.use('/api/v1', apiLimiter);
   app.use('/api/v1', createHealthRouter({ checkDbStatus }));
+  app.use(
+    '/api/v1/auth',
+    createAuthRouter({
+      authController,
+      authenticate,
+      originGuard,
+      rateLimitWindowMs,
+      authRateLimitMax,
+    }),
+  );
 
   if (typeof registerExtraRoutes === 'function') {
-    registerExtraRoutes(app);
+    registerExtraRoutes(app, { authenticate });
   }
 
   app.use(notFoundHandler);

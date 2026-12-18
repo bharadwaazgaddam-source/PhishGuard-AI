@@ -7,35 +7,78 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const BACKEND_ROOT = path.resolve(__dirname, '..', '..');
 
-const envSchema = z.object({
-  NODE_ENV: z
-    .enum(['development', 'test', 'production'])
-    .default('development'),
-  PORT: z.coerce
-    .number({ invalid_type_error: 'PORT must be a number' })
-    .int()
-    .min(1, 'PORT must be >= 1')
-    .max(65535, 'PORT must be <= 65535')
-    .default(5000),
-  MONGO_URI: z
-    .string({ required_error: 'MONGO_URI is required' })
-    .trim()
-    .min(1, 'MONGO_URI is required')
-    .refine(
-      (val) => val.startsWith('mongodb://') || val.startsWith('mongodb+srv://'),
-      'MONGO_URI must start with mongodb:// or mongodb+srv://',
-    ),
-  CORS_ORIGIN: z
-    .string({ required_error: 'CORS_ORIGIN is required' })
-    .trim()
-    .min(1, 'CORS_ORIGIN is required'),
-  JSON_BODY_LIMIT: z.string().trim().min(1).default('100kb'),
-  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
-  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
-  LOG_LEVEL: z
-    .enum(['error', 'warn', 'info', 'http', 'debug'])
-    .optional(),
-});
+const WEAK_SECRET_PATTERNS = [
+  'replace_with',
+  'changeme',
+  'secret',
+  'default',
+  'password',
+  'jwt_secret',
+];
+
+const envSchema = z
+  .object({
+    NODE_ENV: z
+      .enum(['development', 'test', 'production'])
+      .default('development'),
+    PORT: z.coerce
+      .number({ invalid_type_error: 'PORT must be a number' })
+      .int()
+      .min(1, 'PORT must be >= 1')
+      .max(65535, 'PORT must be <= 65535')
+      .default(5000),
+    MONGO_URI: z
+      .string({ required_error: 'MONGO_URI is required' })
+      .trim()
+      .min(1, 'MONGO_URI is required')
+      .refine(
+        (val) => val.startsWith('mongodb://') || val.startsWith('mongodb+srv://'),
+        'MONGO_URI must start with mongodb:// or mongodb+srv://',
+      ),
+    CORS_ORIGIN: z
+      .string({ required_error: 'CORS_ORIGIN is required' })
+      .trim()
+      .min(1, 'CORS_ORIGIN is required'),
+    JWT_SECRET: z.string().trim().optional(),
+    JWT_EXPIRES_IN: z.string().trim().min(1).default('1d'),
+    JSON_BODY_LIMIT: z.string().trim().min(1).default('100kb'),
+    RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
+    RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
+    AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(15),
+    LOG_LEVEL: z
+      .enum(['error', 'warn', 'info', 'http', 'debug'])
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    const secret = data.JWT_SECRET;
+
+    if (data.NODE_ENV === 'production') {
+      if (!secret || secret.length < 32) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['JWT_SECRET'],
+          message: 'JWT_SECRET must be at least 32 characters in production',
+        });
+        return;
+      }
+      const lower = secret.toLowerCase();
+      if (WEAK_SECRET_PATTERNS.some((pattern) => lower.includes(pattern))) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['JWT_SECRET'],
+          message: 'JWT_SECRET must not use a placeholder or weak value in production',
+        });
+      }
+    } else if (data.NODE_ENV === 'development') {
+      if (!secret || secret.length < 16) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['JWT_SECRET'],
+          message: 'JWT_SECRET must be at least 16 characters in development',
+        });
+      }
+    }
+  });
 
 /**
  * Parse and validate a comma-separated CORS_ORIGIN string.
