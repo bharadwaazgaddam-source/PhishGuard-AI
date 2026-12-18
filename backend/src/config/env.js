@@ -1,0 +1,98 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
+import { z } from 'zod';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const BACKEND_ROOT = path.resolve(__dirname, '..', '..');
+
+const envSchema = z.object({
+  NODE_ENV: z
+    .enum(['development', 'test', 'production'])
+    .default('development'),
+  PORT: z.coerce
+    .number({ invalid_type_error: 'PORT must be a number' })
+    .int()
+    .min(1, 'PORT must be >= 1')
+    .max(65535, 'PORT must be <= 65535')
+    .default(5000),
+  MONGO_URI: z
+    .string({ required_error: 'MONGO_URI is required' })
+    .trim()
+    .min(1, 'MONGO_URI is required')
+    .refine(
+      (val) => val.startsWith('mongodb://') || val.startsWith('mongodb+srv://'),
+      'MONGO_URI must start with mongodb:// or mongodb+srv://',
+    ),
+  CORS_ORIGIN: z
+    .string({ required_error: 'CORS_ORIGIN is required' })
+    .trim()
+    .min(1, 'CORS_ORIGIN is required'),
+  JSON_BODY_LIMIT: z.string().trim().min(1).default('100kb'),
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
+  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
+  LOG_LEVEL: z
+    .enum(['error', 'warn', 'info', 'http', 'debug'])
+    .optional(),
+});
+
+/**
+ * Parse and validate a comma-separated CORS_ORIGIN string.
+ * Rejects wildcard `*` and non-HTTP(S) URLs to enforce a strict allowlist.
+ * @param {string} rawOrigins
+ * @returns {string[]}
+ */
+export function parseCorsOrigins(rawOrigins) {
+  const origins = rawOrigins
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  if (origins.length === 0) {
+    throw new Error('Invalid environment configuration: CORS_ORIGIN must contain at least one origin.');
+  }
+
+  for (const origin of origins) {
+    if (origin === '*') {
+      throw new Error('Invalid environment configuration: CORS_ORIGIN must not use wildcard "*".');
+    }
+    let parsed;
+    try {
+      parsed = new URL(origin);
+    } catch {
+      throw new Error(`Invalid environment configuration: CORS_ORIGIN contains invalid URL "${origin}".`);
+    }
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      throw new Error(`Invalid environment configuration: CORS_ORIGIN must use http or https ("${origin}").`);
+    }
+  }
+
+  return origins;
+}
+
+/**
+ * Load `.env` (when using `process.env`) and validate backend configuration.
+ * Never logs or exposes secret values in error messages.
+ * @param {Record<string, string | undefined>} [source]
+ */
+export function loadEnv(source = process.env) {
+  if (source === process.env) {
+    dotenv.config({ path: path.join(BACKEND_ROOT, '.env') });
+  }
+
+  const result = envSchema.safeParse(source);
+  if (!result.success) {
+    const issues = result.error.issues
+      .map((issue) => `${issue.path.join('.') || 'env'}: ${issue.message}`)
+      .join('; ');
+    throw new Error(`Invalid environment configuration: ${issues}`);
+  }
+
+  const corsOrigins = parseCorsOrigins(result.data.CORS_ORIGIN);
+
+  return Object.freeze({
+    ...result.data,
+    corsOrigins,
+  });
+}
