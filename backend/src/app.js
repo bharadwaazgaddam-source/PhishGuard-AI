@@ -2,13 +2,20 @@ import cors from 'cors';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
+import { createAnalyticsController } from './controllers/analyticsController.js';
 import { createAuthController } from './controllers/authController.js';
+import { createScanController } from './controllers/scanController.js';
 import { createAuthMiddleware } from './middleware/authMiddleware.js';
 import { AppError, errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createOriginGuard } from './middleware/originGuard.js';
+import { createAnalyticsRouter } from './routes/analyticsRoutes.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createHealthRouter } from './routes/healthRoutes.js';
+import { createScanRouter } from './routes/scanRoutes.js';
+import { createAnalyticsService } from './services/analyticsService.js';
 import { createAuthService } from './services/authService.js';
+import { createMlClient } from './services/mlClient.js';
+import { createScanService } from './services/scanService.js';
 
 /**
  * Build and configure the Express application without starting the HTTP listener.
@@ -19,10 +26,17 @@ export function createApp({
   rateLimitWindowMs = 900000,
   rateLimitMax = 100,
   authRateLimitMax = 15,
+  scanRateLimitMax = 30,
   jwtSecret,
   jwtExpiresIn = '1d',
   isProduction = false,
+  mlServiceUrl = 'http://127.0.0.1:8000',
+  mlRequestTimeoutMs = 10000,
+  internalApiKey,
+  mlClient: injectedMlClient = null,
   userRepository,
+  scanRepository,
+  analyticsRepository,
   checkDbStatus,
   registerExtraRoutes = null,
 } = {}) {
@@ -78,6 +92,26 @@ export function createApp({
   });
   const originGuard = createOriginGuard(corsOrigins);
 
+  const mlClient =
+    injectedMlClient ||
+    createMlClient({
+      baseUrl: mlServiceUrl,
+      internalApiKey,
+      timeoutMs: mlRequestTimeoutMs,
+    });
+
+  const scanService = createScanService({
+    mlClient,
+    ...(scanRepository ? { scanRepository } : {}),
+  });
+  const scanController = createScanController({ scanService });
+
+  const analyticsService = createAnalyticsService({
+    mlClient,
+    ...(analyticsRepository ? { analyticsRepository } : {}),
+  });
+  const analyticsController = createAnalyticsController({ analyticsService });
+
   app.use('/api/v1', apiLimiter);
   app.use('/api/v1', createHealthRouter({ checkDbStatus }));
   app.use(
@@ -88,6 +122,23 @@ export function createApp({
       originGuard,
       rateLimitWindowMs,
       authRateLimitMax,
+    }),
+  );
+  app.use(
+    '/api/v1/scans',
+    createScanRouter({
+      scanController,
+      authenticate,
+      originGuard,
+      rateLimitWindowMs,
+      scanRateLimitMax,
+    }),
+  );
+  app.use(
+    '/api/v1/analytics',
+    createAnalyticsRouter({
+      analyticsController,
+      authenticate,
     }),
   );
 

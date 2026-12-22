@@ -11,7 +11,7 @@ from app.ml.pipeline import (
     ModelUnavailableError,
     load_model_bundle,
 )
-from app.routers import health_router, predict_router
+from app.routers import analyze_router, health_router, predict_router
 
 logger = logging.getLogger("phishguard.ml")
 
@@ -56,6 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health_router)
     app.include_router(predict_router)
+    app.include_router(analyze_router)
 
     return app
 

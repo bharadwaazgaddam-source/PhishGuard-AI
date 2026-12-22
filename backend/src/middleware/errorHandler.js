@@ -37,6 +37,16 @@ export function errorHandler(err, req, res, _next) {
     code = err.code;
     message = err.message;
     details = err.details ?? null;
+  } else if (err?.name === 'MulterError') {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      status = 413;
+      code = 'PAYLOAD_TOO_LARGE';
+      message = 'Uploaded file exceeds the 5 MiB maximum allowed size.';
+    } else {
+      status = 400;
+      code = 'UPLOAD_ERROR';
+      message = err.message || 'Invalid file upload.';
+    }
   } else if (err?.type === 'entity.too.large' || err?.status === 413) {
     status = 413;
     code = 'PAYLOAD_TOO_LARGE';

@@ -41,16 +41,32 @@ const envSchema = z
       .min(1, 'CORS_ORIGIN is required'),
     JWT_SECRET: z.string().trim().optional(),
     JWT_EXPIRES_IN: z.string().trim().min(1).default('1d'),
+    ML_SERVICE_URL: z
+      .string()
+      .trim()
+      .default('http://127.0.0.1:8000')
+      .refine((val) => {
+        try {
+          const u = new URL(val);
+          return ['http:', 'https:'].includes(u.protocol);
+        } catch {
+          return false;
+        }
+      }, 'ML_SERVICE_URL must be a valid http or https URL'),
+    ML_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+    INTERNAL_API_KEY: z.string().trim().optional(),
     JSON_BODY_LIMIT: z.string().trim().min(1).default('100kb'),
     RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
     RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(15),
+    SCAN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
     LOG_LEVEL: z
       .enum(['error', 'warn', 'info', 'http', 'debug'])
       .optional(),
   })
   .superRefine((data, ctx) => {
     const secret = data.JWT_SECRET;
+    const internalKey = data.INTERNAL_API_KEY;
 
     if (data.NODE_ENV === 'production') {
       if (!secret || secret.length < 32) {
@@ -59,14 +75,30 @@ const envSchema = z
           path: ['JWT_SECRET'],
           message: 'JWT_SECRET must be at least 32 characters in production',
         });
-        return;
+      } else {
+        const lower = secret.toLowerCase();
+        if (WEAK_SECRET_PATTERNS.some((pattern) => lower.includes(pattern))) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['JWT_SECRET'],
+            message: 'JWT_SECRET must not use a placeholder or weak value in production',
+          });
+        }
       }
-      const lower = secret.toLowerCase();
-      if (WEAK_SECRET_PATTERNS.some((pattern) => lower.includes(pattern))) {
+
+      if (!internalKey || internalKey.length < 16) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          path: ['JWT_SECRET'],
-          message: 'JWT_SECRET must not use a placeholder or weak value in production',
+          path: ['INTERNAL_API_KEY'],
+          message: 'INTERNAL_API_KEY must be at least 16 characters in production',
+        });
+      } else if (
+        WEAK_SECRET_PATTERNS.some((pattern) => internalKey.toLowerCase().includes(pattern))
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['INTERNAL_API_KEY'],
+          message: 'INTERNAL_API_KEY must not use a placeholder or weak value in production',
         });
       }
     } else if (data.NODE_ENV === 'development') {
@@ -75,6 +107,13 @@ const envSchema = z
           code: z.ZodIssueCode.custom,
           path: ['JWT_SECRET'],
           message: 'JWT_SECRET must be at least 16 characters in development',
+        });
+      }
+      if (!internalKey || internalKey.length < 16) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['INTERNAL_API_KEY'],
+          message: 'INTERNAL_API_KEY must be at least 16 characters in development',
         });
       }
     }
