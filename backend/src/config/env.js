@@ -55,11 +55,15 @@ const envSchema = z
       }, 'ML_SERVICE_URL must be a valid http or https URL'),
     ML_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
     INTERNAL_API_KEY: z.string().trim().optional(),
+    GEMINI_API_KEY: z.string().trim().optional(),
+    GEMINI_MODEL: z.string().trim().min(1).default('gemini-3.5-flash'),
+    GEMINI_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
     JSON_BODY_LIMIT: z.string().trim().min(1).default('100kb'),
     RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
     RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(15),
     SCAN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
+    AI_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
     LOG_LEVEL: z
       .enum(['error', 'warn', 'info', 'http', 'debug'])
       .optional(),

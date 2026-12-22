@@ -6,10 +6,12 @@ export const MAX_EML_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 export function createScanRouter({
   scanController,
+  chatController = null,
   authenticate,
   originGuard,
   rateLimitWindowMs = 900000,
   scanRateLimitMax = 30,
+  aiRateLimitMax = 20,
 }) {
   const router = Router();
 
@@ -23,6 +25,21 @@ export function createScanRouter({
         status: 429,
         code: 'SCAN_RATE_LIMIT_EXCEEDED',
         message: 'Too many scan requests, please try again later.',
+        details: null,
+      });
+    },
+  });
+
+  const aiLimiter = rateLimit({
+    windowMs: rateLimitWindowMs,
+    max: aiRateLimitMax,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_req, res) => {
+      res.status(429).json({
+        status: 429,
+        code: 'AI_RATE_LIMIT_EXCEEDED',
+        message: 'Too many AI requests, please try again later.',
         details: null,
       });
     },
@@ -49,6 +66,9 @@ export function createScanRouter({
   );
   router.get('/', scanController.listScans);
   router.get('/:id', scanController.getScan);
+  if (chatController) {
+    router.post('/:id/explain', aiLimiter, originGuard, chatController.explainScan);
+  }
   router.delete('/:id', originGuard, scanController.deleteScan);
 
   return router;

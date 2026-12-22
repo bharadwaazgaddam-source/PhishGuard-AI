@@ -103,6 +103,7 @@ export default function DashboardPage() {
   return (
     <WorkspaceLayout
       title="Threat Overview"
+      chatScanContext={selectedScan}
       subtitle={
         isDemoSession
           ? 'Simulated Phase 1 analyst telemetry'

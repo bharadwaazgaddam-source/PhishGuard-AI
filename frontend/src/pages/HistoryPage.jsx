@@ -94,6 +94,7 @@ export default function HistoryPage() {
   return (
     <WorkspaceLayout
       title="Scan History"
+      chatScanContext={selectedScan}
       subtitle={
         isDemoSession
           ? 'In-session simulated scans (not permanently saved)'

@@ -53,12 +53,16 @@ async function startServer() {
     rateLimitMax: env.RATE_LIMIT_MAX,
     authRateLimitMax: env.AUTH_RATE_LIMIT_MAX,
     scanRateLimitMax: env.SCAN_RATE_LIMIT_MAX,
+    aiRateLimitMax: env.AI_RATE_LIMIT_MAX,
     jwtSecret: env.JWT_SECRET,
     jwtExpiresIn: env.JWT_EXPIRES_IN,
     isProduction: env.NODE_ENV === 'production',
     mlServiceUrl: env.ML_SERVICE_URL,
     mlRequestTimeoutMs: env.ML_REQUEST_TIMEOUT_MS,
     internalApiKey: env.INTERNAL_API_KEY,
+    geminiApiKey: env.GEMINI_API_KEY,
+    geminiModel: env.GEMINI_MODEL,
+    geminiTimeoutMs: env.GEMINI_TIMEOUT_MS,
   });
 
   server = app.listen(env.PORT, () => {

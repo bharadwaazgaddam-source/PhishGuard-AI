@@ -232,6 +232,24 @@ function createDefaultScanRepository() {
         );
       }
     },
+    async saveAiExplanation(scanId, userId, aiExplanation) {
+      if (!mongoose.Types.ObjectId.isValid(scanId)) {
+        return null;
+      }
+      try {
+        return await Scan.findOneAndUpdate(
+          { _id: scanId, userId },
+          { $set: { aiExplanation } },
+          { new: true },
+        );
+      } catch {
+        throw new AppError(
+          503,
+          'DATABASE_UNAVAILABLE',
+          'Unable to persist AI explanation to database.',
+        );
+      }
+    },
   };
 }
 
@@ -393,5 +411,6 @@ export function createScanService({
     listScans,
     getScan,
     deleteScan,
+    getScanRepository: () => scanRepository,
   };
 }

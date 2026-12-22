@@ -4,16 +4,20 @@ import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import { createAnalyticsController } from './controllers/analyticsController.js';
 import { createAuthController } from './controllers/authController.js';
+import { createChatController } from './controllers/chatController.js';
 import { createScanController } from './controllers/scanController.js';
 import { createAuthMiddleware } from './middleware/authMiddleware.js';
 import { AppError, errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createOriginGuard } from './middleware/originGuard.js';
 import { createAnalyticsRouter } from './routes/analyticsRoutes.js';
 import { createAuthRouter } from './routes/authRoutes.js';
+import { createChatRouter } from './routes/chatRoutes.js';
 import { createHealthRouter } from './routes/healthRoutes.js';
 import { createScanRouter } from './routes/scanRoutes.js';
 import { createAnalyticsService } from './services/analyticsService.js';
 import { createAuthService } from './services/authService.js';
+import { createChatService } from './services/chatService.js';
+import { createGeminiService } from './services/geminiService.js';
 import { createMlClient } from './services/mlClient.js';
 import { createScanService } from './services/scanService.js';
 
@@ -27,12 +31,17 @@ export function createApp({
   rateLimitMax = 100,
   authRateLimitMax = 15,
   scanRateLimitMax = 30,
+  aiRateLimitMax = 20,
   jwtSecret,
   jwtExpiresIn = '1d',
   isProduction = false,
   mlServiceUrl = 'http://127.0.0.1:8000',
   mlRequestTimeoutMs = 10000,
   internalApiKey,
+  geminiApiKey,
+  geminiModel = 'gemini-3.5-flash',
+  geminiTimeoutMs = 15000,
+  geminiService: injectedGeminiService = null,
   mlClient: injectedMlClient = null,
   userRepository,
   scanRepository,
@@ -112,6 +121,19 @@ export function createApp({
   });
   const analyticsController = createAnalyticsController({ analyticsService });
 
+  const geminiService =
+    injectedGeminiService ||
+    createGeminiService({
+      apiKey: geminiApiKey,
+      model: geminiModel,
+      timeoutMs: geminiTimeoutMs,
+    });
+  const chatService = createChatService({
+    geminiService,
+    scanRepository: scanService.getScanRepository(),
+  });
+  const chatController = createChatController({ chatService });
+
   app.use('/api/v1', apiLimiter);
   app.use('/api/v1', createHealthRouter({ checkDbStatus }));
   app.use(
@@ -128,10 +150,12 @@ export function createApp({
     '/api/v1/scans',
     createScanRouter({
       scanController,
+      chatController,
       authenticate,
       originGuard,
       rateLimitWindowMs,
       scanRateLimitMax,
+      aiRateLimitMax,
     }),
   );
   app.use(
@@ -139,6 +163,16 @@ export function createApp({
     createAnalyticsRouter({
       analyticsController,
       authenticate,
+    }),
+  );
+  app.use(
+    '/api/v1/chat',
+    createChatRouter({
+      chatController,
+      authenticate,
+      originGuard,
+      rateLimitWindowMs,
+      aiRateLimitMax,
     }),
   );
 

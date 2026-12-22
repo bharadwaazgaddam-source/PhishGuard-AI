@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { AlertTriangle, Check, Copy, Info, ShieldQuestion } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertTriangle, Check, Copy, Info, ShieldQuestion, Sparkles } from 'lucide-react';
+import * as chatApi from '../../api/chatApi';
 import { defangUrl } from '../../utils/urlFormatter';
 import { getAuthPostureMeta } from '../../utils/verdictHelpers';
 import { Badge, Button, Card, RiskGauge } from '../common';
@@ -15,14 +16,52 @@ function getHostTypeLabel(parsedUrl) {
  * Displays passive URL or email scan results with non-clickable defanged URLs
  * and honest authentication posture indicators.
  */
-export default function ScanResultCard({ scan }) {
+export default function ScanResultCard({ scan, onAskAssistant = null }) {
   const [copyStatus, setCopyStatus] = useState(null);
+  const [aiState, setAiState] = useState({
+    loading: false,
+    error: null,
+    data: scan?.aiExplanation || null,
+  });
+
+  useEffect(() => {
+    setCopyStatus(null);
+    setAiState({
+      loading: false,
+      error: null,
+      data: scan?.aiExplanation || null,
+    });
+  }, [scan?.id, scan?.aiExplanation]);
 
   if (!scan) {
     return null;
   }
 
   const isSimulated = Boolean(scan.isSimulated);
+  const canExplain =
+    !isSimulated &&
+    Boolean(scan.id) &&
+    !String(scan.id).startsWith('demo-') &&
+    !String(scan.id).startsWith('sim-');
+
+  const handleExplainScan = async () => {
+    if (!canExplain || aiState.loading) return;
+    setAiState((prev) => ({ ...prev, loading: true, error: null }));
+    try {
+      const res = await chatApi.explainScan(scan.id);
+      setAiState({
+        loading: false,
+        error: null,
+        data: res?.explanation || null,
+      });
+    } catch (err) {
+      setAiState((prev) => ({
+        ...prev,
+        loading: false,
+        error: err?.message || 'AI explanation is currently unavailable.',
+      }));
+    }
+  };
   const rawUrls = Array.isArray(scan.urls) ? scan.urls : [];
   const defangedUrls = rawUrls.map((u) => defangUrl(u) || u);
   const indicators = Array.isArray(scan.indicators) ? scan.indicators : [];
@@ -236,6 +275,100 @@ export default function ScanResultCard({ scan }) {
             human analyst review.
           </p>
         </div>
+
+        {(canExplain || onAskAssistant) && (
+          <div className="border-t border-cyber-border pt-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-cyber-accent" aria-hidden="true" />
+                <span className="text-xs font-semibold uppercase tracking-wider text-cyber-text">
+                  AI Threat Explanation
+                </span>
+                <Badge variant="accent" size="sm">
+                  Explanation Only
+                </Badge>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {canExplain && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={aiState.loading}
+                    leftIcon={<Sparkles className="h-3.5 w-3.5" />}
+                    onClick={handleExplainScan}
+                  >
+                    {aiState.data ? 'Refresh Explanation' : 'Explain Scan'}
+                  </Button>
+                )}
+                {onAskAssistant && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onAskAssistant(scan)}
+                  >
+                    Ask AI Assistant
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {aiState.error && (
+              <div
+                role="alert"
+                className="rounded-lg border border-cyber-danger/40 bg-cyber-danger/10 px-3.5 py-2.5 text-xs text-cyber-danger"
+              >
+                {aiState.error}
+              </div>
+            )}
+
+            {aiState.data && (
+              <div className="rounded-xl border border-cyber-accent/30 bg-cyber-surface/80 p-4 space-y-3 text-xs">
+                <p className="text-cyber-text leading-relaxed">
+                  {aiState.data.summary}
+                </p>
+
+                {Array.isArray(aiState.data.keyFactors) &&
+                  aiState.data.keyFactors.length > 0 && (
+                    <div>
+                      <p className="font-semibold text-cyber-muted uppercase tracking-wider text-[11px] mb-1">
+                        Key Factors
+                      </p>
+                      <ul className="list-disc list-inside space-y-1 text-cyber-text/90">
+                        {aiState.data.keyFactors.map((factor, i) => (
+                          <li key={i}>{factor}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                {aiState.data.authPostureNote && (
+                  <p className="text-cyber-muted">
+                    <span className="font-semibold text-cyber-text">Auth Note: </span>
+                    {aiState.data.authPostureNote}
+                  </p>
+                )}
+
+                {Array.isArray(aiState.data.recommendations) &&
+                  aiState.data.recommendations.length > 0 && (
+                    <div>
+                      <p className="font-semibold text-cyber-muted uppercase tracking-wider text-[11px] mb-1">
+                        Recommendations
+                      </p>
+                      <ul className="list-disc list-inside space-y-1 text-cyber-text/90">
+                        {aiState.data.recommendations.map((rec, i) => (
+                          <li key={i}>{rec}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                <p className="text-[11px] text-cyber-muted pt-1 border-t border-cyber-border/60">
+                  AI-generated interpretation — deterministic scan verdict and indicators remain unchanged.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </Card>
   );

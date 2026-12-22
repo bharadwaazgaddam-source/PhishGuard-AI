@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { History, LayoutDashboard, ScanSearch } from 'lucide-react';
+import { Bot, History, LayoutDashboard, ScanSearch } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useDemoSession } from '../../context/DemoSessionContext';
-import { Badge, DemoNoticeBanner } from '../common';
+import SecurityChatbotDrawer from '../chat/SecurityChatbotDrawer';
+import { Badge, Button, DemoNoticeBanner } from '../common';
 import { AppShell } from './index';
 
 /**
@@ -12,12 +14,14 @@ export default function WorkspaceLayout({
   title,
   subtitle = null,
   topbarRight = null,
+  chatScanContext = null,
   children,
 }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isDemoSession, logoutUser } = useAuth();
   const { resetDemoScans } = useDemoSession();
+  const [chatOpen, setChatOpen] = useState(false);
 
   const handleLogout = async () => {
     resetDemoScans();
@@ -57,8 +61,18 @@ export default function WorkspaceLayout({
       user={user}
       onLogout={handleLogout}
       topbarRight={
-        topbarRight ||
-        (isDemoSession ? <Badge variant="warn">Simulated Demo</Badge> : null)
+        <div className="flex items-center gap-2">
+          {topbarRight ||
+            (isDemoSession ? <Badge variant="warn">Simulated Demo</Badge> : null)}
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={<Bot className="h-4 w-4 text-cyber-accent" />}
+            onClick={() => setChatOpen(true)}
+          >
+            Security Assistant
+          </Button>
+        </div>
       }
       banner={
         isDemoSession ? (
@@ -70,6 +84,11 @@ export default function WorkspaceLayout({
       }
     >
       {children}
+      <SecurityChatbotDrawer
+        isOpen={chatOpen}
+        onClose={() => setChatOpen(false)}
+        scanContext={chatScanContext}
+      />
     </AppShell>
   );
 }

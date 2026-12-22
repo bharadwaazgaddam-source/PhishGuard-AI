@@ -82,6 +82,7 @@ export default function ScannerPage() {
   return (
     <WorkspaceLayout
       title="URL Scanner"
+      chatScanContext={latestScan}
       subtitle={
         isDemoSession
           ? 'Passive structural preview (zero-execution, simulated scoring)'

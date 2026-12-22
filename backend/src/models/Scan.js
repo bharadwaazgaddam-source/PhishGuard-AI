@@ -149,6 +149,18 @@ const scanSchema = new mongoose.Schema(
       maxlength: 500,
       default: null,
     },
+    aiExplanation: {
+      type: {
+        summary: { type: String, maxlength: 2000 },
+        keyFactors: { type: [String], default: [] },
+        authPostureNote: { type: String, maxlength: 1000, default: null },
+        recommendations: { type: [String], default: [] },
+        model: { type: String, maxlength: 100 },
+        generatedAt: { type: Date },
+      },
+      default: null,
+      _id: false,
+    },
     schemaVersion: {
       type: Number,
       default: 1,
@@ -189,6 +201,22 @@ export function toSafeScan(doc) {
     indicators: Array.isArray(doc.indicators) ? doc.indicators : [],
     attachments: Array.isArray(doc.attachments) ? doc.attachments : [],
     summary: doc.summary ?? null,
+    aiExplanation: doc.aiExplanation?.summary
+      ? {
+          summary: doc.aiExplanation.summary,
+          keyFactors: Array.isArray(doc.aiExplanation.keyFactors)
+            ? doc.aiExplanation.keyFactors
+            : [],
+          authPostureNote: doc.aiExplanation.authPostureNote ?? null,
+          recommendations: Array.isArray(doc.aiExplanation.recommendations)
+            ? doc.aiExplanation.recommendations
+            : [],
+          model: doc.aiExplanation.model ?? null,
+          generatedAt: doc.aiExplanation.generatedAt
+            ? new Date(doc.aiExplanation.generatedAt).toISOString()
+            : null,
+        }
+      : null,
     createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
   };
 }
