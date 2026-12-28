@@ -138,3 +138,66 @@ def test_predict_input_validation(tmp_path: Path):
             json={"wrong_field": "https://example.com"},
         )
         assert malformed_res.status_code == 422
+
+
+def test_health_production_returns_503_when_model_unavailable(tmp_path: Path):
+    settings = Settings(
+        APP_ENV="production",
+        INTERNAL_API_KEY=TEST_API_KEY,
+        MODEL_PATH=str(tmp_path / "missing.joblib"),
+        MAX_URL_LENGTH=256,
+    )
+    app = create_app(settings=settings)
+
+    with TestClient(app) as client:
+        res = client.get("/health")
+        assert res.status_code == 503
+        assert res.json() == {
+            "status": "degraded",
+            "service": "phishguard-ai-ml-service",
+            "model_available": False,
+            "model_version": None,
+            "model_metadata": None,
+        }
+
+
+def test_health_production_returns_200_when_model_available(tmp_path: Path):
+    artifact = _train_fixture_artifact(tmp_path / "phishing_pipeline.joblib")
+    settings = Settings(
+        APP_ENV="production",
+        INTERNAL_API_KEY=TEST_API_KEY,
+        MODEL_PATH=str(artifact),
+        MAX_URL_LENGTH=256,
+    )
+    app = create_app(settings=settings)
+
+    with TestClient(app) as client:
+        res = client.get("/health")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["status"] == "ok"
+        assert body["model_available"] is True
+        assert body["model_version"] == "tfidf-logreg-char-v1"
+        assert isinstance(body["model_metadata"], dict)
+        assert body["model_metadata"]["sample_count"] > 0
+
+
+def test_health_development_preserves_200_degraded_when_model_unavailable(tmp_path: Path):
+    settings = Settings(
+        APP_ENV="development",
+        INTERNAL_API_KEY=TEST_API_KEY,
+        MODEL_PATH=str(tmp_path / "missing.joblib"),
+        MAX_URL_LENGTH=256,
+    )
+    app = create_app(settings=settings)
+
+    with TestClient(app) as client:
+        res = client.get("/health")
+        assert res.status_code == 200
+        assert res.json() == {
+            "status": "degraded",
+            "service": "phishguard-ai-ml-service",
+            "model_available": False,
+            "model_version": None,
+            "model_metadata": None,
+        }

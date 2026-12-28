@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: phishguard-ml-service
+    runtime: python
+    plan: free
+    rootDir: ml-service
+    buildCommand: pip install -r requirements.txt && python scripts/fetch_model.py
+    startCommand: uvicorn app.main:get_app --factory --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: APP_ENV
+        value: production
+      - key: MODEL_PATH
+        value: artifacts/phishing_pipeline.joblib
+      - key: INTERNAL_API_KEY
+        sync: false
+      - key: MODEL_ARTIFACT_URL
+        sync: false
+      - key: MODEL_METADATA_URL
+        sync: false
+      - key: MODEL_ARTIFACT_SHA256
+        sync: false
+      - key: MODEL_METADATA_SHA256
+        sync: false
