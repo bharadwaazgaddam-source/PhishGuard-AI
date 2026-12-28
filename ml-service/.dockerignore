@@ -1,0 +1,14 @@
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+tests
+training/datasets/*.csv
+training/datasets/*.jsonl
+artifacts/*.joblib
+artifacts/*.metadata.json
+.env
+.env.*
+!.env.example

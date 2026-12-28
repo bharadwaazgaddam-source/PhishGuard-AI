@@ -35,6 +35,7 @@ export function createApp({
   jwtSecret,
   jwtExpiresIn = '1d',
   isProduction = false,
+  trustProxy = null,
   mlServiceUrl = 'http://127.0.0.1:8000',
   mlRequestTimeoutMs = 10000,
   internalApiKey,
@@ -51,6 +52,12 @@ export function createApp({
 } = {}) {
   const app = express();
   const allowedOrigins = new Set(corsOrigins);
+
+  if (isProduction && trustProxy) {
+    // Trust only the exact static Nginx frontend container IP on the edge network
+    // so internal peers (ml-service, mongo) cannot spoof X-Forwarded-For headers.
+    app.set('trust proxy', trustProxy);
+  }
 
   app.disable('x-powered-by');
   app.use(helmet());

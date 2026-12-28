@@ -57,6 +57,7 @@ async function startServer() {
     jwtSecret: env.JWT_SECRET,
     jwtExpiresIn: env.JWT_EXPIRES_IN,
     isProduction: env.NODE_ENV === 'production',
+    trustProxy: env.TRUST_PROXY || null,
     mlServiceUrl: env.ML_SERVICE_URL,
     mlRequestTimeoutMs: env.ML_REQUEST_TIMEOUT_MS,
     internalApiKey: env.INTERNAL_API_KEY,

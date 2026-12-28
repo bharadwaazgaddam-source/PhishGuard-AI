@@ -1,3 +1,4 @@
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
@@ -64,6 +65,14 @@ const envSchema = z
     AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(15),
     SCAN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
     AI_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(20),
+    TRUST_PROXY: z
+      .string()
+      .trim()
+      .optional()
+      .refine(
+        (val) => !val || net.isIP(val) !== 0,
+        'TRUST_PROXY must be a single valid IPv4 or IPv6 proxy address',
+      ),
     LOG_LEVEL: z
       .enum(['error', 'warn', 'info', 'http', 'debug'])
       .optional(),
