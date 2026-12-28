@@ -29,9 +29,11 @@ export default function DashboardPage() {
     summary: null,
     trends: [],
     scans: [],
+    modelMetrics: null,
     summaryError: null,
     trendsError: null,
     scansError: null,
+    modelMetricsError: null,
   });
 
   const [selectedScan, setSelectedScan] = useState(null);
@@ -46,13 +48,15 @@ export default function DashboardPage() {
       summaryError: null,
       trendsError: null,
       scansError: null,
+      modelMetricsError: null,
     }));
 
     Promise.allSettled([
       analyticsApi.getSummary(),
       analyticsApi.getTrends(),
       scanApi.getScans({ limit: 5 }),
-    ]).then(([summaryRes, trendsRes, scansRes]) => {
+      analyticsApi.getModelMetrics(),
+    ]).then(([summaryRes, trendsRes, scansRes, metricsRes]) => {
       if (cancelled) return;
 
       const summaryData =
@@ -67,12 +71,15 @@ export default function DashboardPage() {
         scansRes.status === 'fulfilled'
           ? scansRes.value?.scans || scansRes.value?.data || scansRes.value || []
           : [];
+      const metricsData =
+        metricsRes.status === 'fulfilled' ? metricsRes.value : null;
 
       setBackendState({
         loading: false,
         summary: summaryData,
         trends: Array.isArray(trendsData) ? trendsData : [],
         scans: Array.isArray(scansData) ? scansData : [],
+        modelMetrics: metricsData,
         summaryError:
           summaryRes.status === 'rejected'
             ? summaryRes.reason?.message || 'Summary analytics unavailable.'
@@ -84,6 +91,10 @@ export default function DashboardPage() {
         scansError:
           scansRes.status === 'rejected'
             ? scansRes.reason?.message || 'Recent scans unavailable.'
+            : null,
+        modelMetricsError:
+          metricsRes.status === 'rejected'
+            ? metricsRes.reason?.message || 'ML model metrics unavailable.'
             : null,
       });
     });
@@ -181,6 +192,89 @@ export default function DashboardPage() {
         loading={loading}
         error={!isDemoSession ? backendState.trendsError : null}
       />
+
+      {/* ML Model Status (Backend Mode) */}
+      {!isDemoSession && (
+        <Card
+          title="ML Model Status"
+          subtitle="Reported directly from FastAPI /health via Express gateway"
+          action={
+            backendState.modelMetrics ? (
+              <Badge
+                variant={backendState.modelMetrics.modelAvailable ? 'safe' : 'warn'}
+                dot
+              >
+                {backendState.modelMetrics.modelAvailable ? 'Model Ready' : 'Model Unavailable'}
+              </Badge>
+            ) : null
+          }
+        >
+          {loading ? (
+            <p className="text-xs text-cyber-muted">Checking ML service status...</p>
+          ) : backendState.modelMetricsError || !backendState.modelMetrics ? (
+            <EmptyState
+              title="ML model status unavailable"
+              description={
+                backendState.modelMetricsError ||
+                'Unable to reach backend model-metrics endpoint.'
+              }
+            />
+          ) : !backendState.modelMetrics.modelAvailable ? (
+            <EmptyState
+              title="No trained ML model loaded"
+              description={`ML service status: ${backendState.modelMetrics.serviceStatus}. Passive heuristic analyzers remain active.`}
+            />
+          ) : (
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="rounded-lg border border-cyber-border bg-cyber-surface px-3 py-2">
+                  <p className="text-cyber-muted">Model Version</p>
+                  <p className="mt-0.5 font-mono text-cyber-text">
+                    {backendState.modelMetrics.modelVersion || 'N/A'}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-cyber-border bg-cyber-surface px-3 py-2">
+                  <p className="text-cyber-muted">Model Type</p>
+                  <p className="mt-0.5 text-cyber-text">
+                    {backendState.modelMetrics.modelMetadata?.model_type || 'N/A'}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-cyber-border bg-cyber-surface px-3 py-2">
+                  <p className="text-cyber-muted">Training Samples</p>
+                  <p className="mt-0.5 font-mono text-cyber-text">
+                    {backendState.modelMetrics.modelMetadata?.sample_count ?? 'N/A'}
+                  </p>
+                </div>
+              </div>
+              {backendState.modelMetrics.modelMetadata?.evaluation && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {[
+                    ['Accuracy', backendState.modelMetrics.modelMetadata.evaluation.accuracy],
+                    ['Precision', backendState.modelMetrics.modelMetadata.evaluation.precision],
+                    ['Recall', backendState.modelMetrics.modelMetadata.evaluation.recall],
+                    ['F1 Score', backendState.modelMetrics.modelMetadata.evaluation.f1_score],
+                  ].map(([label, val]) => (
+                    <div
+                      key={label}
+                      className="rounded-lg border border-cyber-border bg-cyber-surface px-3 py-2"
+                    >
+                      <p className="text-cyber-muted">{label}</p>
+                      <p className="mt-0.5 font-mono text-cyber-accent">
+                        {typeof val === 'number' ? `${Math.round(val * 100)}%` : 'N/A'}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {backendState.modelMetrics.modelMetadata?.evaluation_note && (
+                <p className="text-cyber-muted">
+                  {backendState.modelMetrics.modelMetadata.evaluation_note}
+                </p>
+              )}
+            </div>
+          )}
+        </Card>
+      )}
 
       {/* Recent Scans */}
       <Card

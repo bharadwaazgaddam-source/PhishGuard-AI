@@ -8,6 +8,18 @@ import { AppRoutes } from '../App';
 import { AuthProvider, DEMO_ANALYST_USER } from '../context/AuthContext';
 import { DemoSessionProvider } from '../context/DemoSessionContext';
 
+vi.mock('recharts', () => ({
+  ResponsiveContainer: ({ children }) => (
+    <div data-testid="recharts-responsive-container">{children}</div>
+  ),
+  AreaChart: ({ children }) => <div data-testid="recharts-area-chart">{children}</div>,
+  Area: () => null,
+  CartesianGrid: () => null,
+  Tooltip: () => null,
+  XAxis: () => null,
+  YAxis: () => null,
+}));
+
 beforeAll(() => {
   if (!globalThis.ResizeObserver) {
     globalThis.ResizeObserver = class {
@@ -178,6 +190,9 @@ describe('M4/M5 Simulated Dashboard, Scanner & History', () => {
     });
     vi.spyOn(scanApi, 'getScans').mockRejectedValue({
       message: 'Scans endpoint offline',
+    });
+    vi.spyOn(analyticsApi, 'getModelMetrics').mockRejectedValue({
+      message: 'ML model metrics unavailable.',
     });
 
     renderApp({ initialEntries: ['/dashboard'], initialUser: BACKEND_USER });

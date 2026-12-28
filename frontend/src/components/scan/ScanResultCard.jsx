@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Check, Copy, Info, ShieldQuestion, Sparkles } from 'lucide-react';
+import { AlertTriangle, Check, Copy, Info, Paperclip, ShieldQuestion, Sparkles } from 'lucide-react';
 import * as chatApi from '../../api/chatApi';
 import { defangUrl } from '../../utils/urlFormatter';
-import { getAuthPostureMeta } from '../../utils/verdictHelpers';
+import { formatConfidence, getAuthPostureMeta } from '../../utils/verdictHelpers';
 import { Badge, Button, Card, RiskGauge } from '../common';
 
 function getHostTypeLabel(parsedUrl) {
@@ -65,6 +65,8 @@ export default function ScanResultCard({ scan, onAskAssistant = null }) {
   const rawUrls = Array.isArray(scan.urls) ? scan.urls : [];
   const defangedUrls = rawUrls.map((u) => defangUrl(u) || u);
   const indicators = Array.isArray(scan.indicators) ? scan.indicators : [];
+  const urlAnalyses = Array.isArray(scan.urlAnalyses) ? scan.urlAnalyses : [];
+  const attachments = Array.isArray(scan.attachments) ? scan.attachments : [];
 
   const spfMeta = getAuthPostureMeta(scan.authPosture?.spf);
   const dkimMeta = getAuthPostureMeta(scan.authPosture?.dkim);
@@ -117,12 +119,19 @@ export default function ScanResultCard({ scan, onAskAssistant = null }) {
         )}
 
         <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
-          <RiskGauge
-            score={scan.riskScore}
-            verdict={scan.verdict}
-            label={isSimulated ? 'Simulated Score' : 'Risk Score'}
-            size="md"
-          />
+          <div className="flex flex-col items-center gap-1.5">
+            <RiskGauge
+              score={scan.riskScore}
+              verdict={scan.verdict}
+              label={isSimulated ? 'Simulated Score' : 'Risk Score'}
+              size="md"
+            />
+            {typeof scan.confidence === 'number' && (
+              <span className="text-[11px] font-mono text-cyber-muted">
+                Confidence: {formatConfidence(scan.confidence)}
+              </span>
+            )}
+          </div>
 
           <div className="flex-1 w-full space-y-4 min-w-0">
             <div>
@@ -231,6 +240,70 @@ export default function ScanResultCard({ scan, onAskAssistant = null }) {
             </div>
           </div>
         </div>
+
+        {urlAnalyses.length > 0 && (
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <p className="text-xs font-medium uppercase tracking-wider text-cyber-muted">
+                Extracted URL Analyses ({urlAnalyses.length}
+                {typeof scan.totalUrlsDetected === 'number' &&
+                scan.totalUrlsDetected > urlAnalyses.length
+                  ? ` of ${scan.totalUrlsDetected} detected`
+                  : ''}
+                )
+              </p>
+              <span className="text-[11px] text-cyber-muted">
+                Individual URL results do not determine the overall email verdict
+              </span>
+            </div>
+            <ul className="space-y-2">
+              {urlAnalyses.map((item, idx) => (
+                <li
+                  key={`${item.defangedUrl}-${idx}`}
+                  className="rounded-lg border border-cyber-border bg-cyber-surface/80 p-3 text-xs space-y-1.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <code className="font-mono text-cyber-accent break-all">
+                      {defangUrl(item.defangedUrl) || item.defangedUrl}
+                    </code>
+                    {item.mlAvailable && item.mlPrediction?.predictedLabel ? (
+                      <Badge verdict={item.mlPrediction.predictedLabel} size="sm" />
+                    ) : (
+                      <Badge variant="neutral" size="sm">
+                        ML Unavailable
+                      </Badge>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {attachments.length > 0 && (
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wider text-cyber-muted mb-2">
+              Attachment Metadata (Not Executed or Extracted)
+            </p>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {attachments.map((att, idx) => (
+                <li
+                  key={`${att.filename}-${idx}`}
+                  className="flex items-center gap-2.5 rounded-lg border border-cyber-border bg-cyber-surface px-3 py-2 text-xs"
+                >
+                  <Paperclip className="h-3.5 w-3.5 text-cyber-muted shrink-0" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="font-mono text-cyber-text truncate">{att.filename}</p>
+                    <p className="text-[11px] text-cyber-muted">
+                      {att.mimeType}
+                      {typeof att.sizeBytes === 'number' ? ` · ${att.sizeBytes} B` : ''}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {indicators.length > 0 && (
           <div>

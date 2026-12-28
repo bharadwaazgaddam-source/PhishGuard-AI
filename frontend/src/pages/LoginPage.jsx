@@ -31,7 +31,14 @@ function validateLoginForm({ email, password }) {
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { loginUser, enterDemoMode, isLoading, authError, clearError } = useAuth();
+  const {
+    loginUser,
+    enterDemoMode,
+    isDemoModeAllowed,
+    isLoading,
+    authError,
+    clearError,
+  } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -59,8 +66,10 @@ export default function LoginPage() {
 
   const handleDemoSession = () => {
     clearError();
-    enterDemoMode();
-    navigate(redirectTarget, { replace: true });
+    const demoUser = enterDemoMode();
+    if (demoUser) {
+      navigate(redirectTarget, { replace: true });
+    }
   };
 
   return (
@@ -148,28 +157,32 @@ export default function LoginPage() {
               </Button>
             </form>
 
-            <div className="my-5 flex items-center gap-3">
-              <div className="h-px flex-1 bg-cyber-border" />
-              <span className="text-xs uppercase tracking-wider text-cyber-muted">
-                or
-              </span>
-              <div className="h-px flex-1 bg-cyber-border" />
-            </div>
+            {isDemoModeAllowed && (
+              <>
+                <div className="my-5 flex items-center gap-3">
+                  <div className="h-px flex-1 bg-cyber-border" />
+                  <span className="text-xs uppercase tracking-wider text-cyber-muted">
+                    or
+                  </span>
+                  <div className="h-px flex-1 bg-cyber-border" />
+                </div>
 
-            <div className="space-y-3">
-              <Button
-                variant="outline"
-                className="w-full"
-                leftIcon={<FlaskConical className="h-4 w-4 text-cyber-warn" />}
-                onClick={handleDemoSession}
-              >
-                Continue as Demo Analyst
-              </Button>
-              <DemoNoticeBanner
-                title="Simulated Session"
-                message="Demo Analyst Mode unlocks the Phase 1 UI preview without issuing a fake JWT or connecting to a live backend."
-              />
-            </div>
+                <div className="space-y-3">
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    leftIcon={<FlaskConical className="h-4 w-4 text-cyber-warn" />}
+                    onClick={handleDemoSession}
+                  >
+                    Continue as Demo Analyst
+                  </Button>
+                  <DemoNoticeBanner
+                    title="Simulated Session"
+                    message="Demo Analyst Mode unlocks the Phase 1 UI preview without issuing a fake JWT or connecting to a live backend."
+                  />
+                </div>
+              </>
+            )}
           </Card>
 
           <p className="text-center text-sm text-cyber-muted">

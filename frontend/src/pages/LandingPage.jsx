@@ -42,11 +42,13 @@ const FEATURES = [
 
 export default function LandingPage() {
   const navigate = useNavigate();
-  const { isAuthenticated, enterDemoMode } = useAuth();
+  const { isAuthenticated, isDemoModeAllowed, enterDemoMode } = useAuth();
 
   const handleDemoLaunch = () => {
-    enterDemoMode();
-    navigate('/dashboard');
+    const demoUser = enterDemoMode();
+    if (demoUser) {
+      navigate('/dashboard');
+    }
   };
 
   const navLinks = [
@@ -115,14 +117,16 @@ export default function LandingPage() {
                 >
                   {isAuthenticated ? 'Go to Workspace' : 'Create Analyst Account'}
                 </Button>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  leftIcon={<FlaskConical className="h-4 w-4 text-cyber-warn" />}
-                  onClick={handleDemoLaunch}
-                >
-                  Try Demo Analyst Mode
-                </Button>
+                {isDemoModeAllowed && (
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    leftIcon={<FlaskConical className="h-4 w-4 text-cyber-warn" />}
+                    onClick={handleDemoLaunch}
+                  >
+                    Try Demo Analyst Mode
+                  </Button>
+                )}
                 {!isAuthenticated && (
                   <Button
                     variant="ghost"
@@ -238,7 +242,9 @@ export default function LandingPage() {
               <Button variant="secondary" onClick={() => navigate('/login')}>
                 Sign In
               </Button>
-              <Button onClick={handleDemoLaunch}>Launch Demo Session</Button>
+              {isDemoModeAllowed && (
+                <Button onClick={handleDemoLaunch}>Launch Demo Session</Button>
+              )}
             </div>
           </div>
         </section>

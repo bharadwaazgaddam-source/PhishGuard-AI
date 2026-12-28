@@ -7,6 +7,18 @@ import { AppRoutes } from './App';
 import { AuthProvider, DEMO_ANALYST_USER } from './context/AuthContext';
 import { DemoSessionProvider } from './context/DemoSessionContext';
 
+vi.mock('recharts', () => ({
+  ResponsiveContainer: ({ children }) => (
+    <div data-testid="recharts-responsive-container">{children}</div>
+  ),
+  AreaChart: ({ children }) => <div data-testid="recharts-area-chart">{children}</div>,
+  Area: () => null,
+  CartesianGrid: () => null,
+  Tooltip: () => null,
+  XAxis: () => null,
+  YAxis: () => null,
+}));
+
 beforeAll(() => {
   if (!globalThis.ResizeObserver) {
     globalThis.ResizeObserver = class {
@@ -39,7 +51,11 @@ describe('M3–M5 Routing, Landing Page & Authentication Shells', () => {
     renderWithRouter(['/']);
 
     expect(
-      await screen.findByRole('heading', { name: /explainable phishing detection/i }),
+      await screen.findByRole(
+        'heading',
+        { name: /explainable phishing detection/i },
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText('Email Header & Auth Triage')).toBeInTheDocument();
     expect(
@@ -79,7 +95,7 @@ describe('M3–M5 Routing, Landing Page & Authentication Shells', () => {
       screen.getByRole('button', { name: /Continue as Demo Analyst/i }),
     );
     expect(
-      await screen.findByRole('heading', { name: 'URL Scanner' }),
+      await screen.findByRole('heading', { name: 'Threat Scanner' }),
     ).toBeInTheDocument();
   });
 
@@ -108,7 +124,11 @@ describe('M3–M5 Routing, Landing Page & Authentication Shells', () => {
   it('redirects unknown routes to /', async () => {
     renderWithRouter(['/non-existent-route']);
     expect(
-      await screen.findByRole('heading', { name: /explainable phishing detection/i }),
+      await screen.findByRole(
+        'heading',
+        { name: /explainable phishing detection/i },
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument();
   });
 

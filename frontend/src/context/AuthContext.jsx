@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import * as authApi from '../api/authApi';
 
 const DEMO_SESSION_STORAGE_KEY = 'phishguard_demo_analyst_session';
@@ -12,6 +12,21 @@ export const DEMO_ANALYST_USER = Object.freeze({
 });
 
 const AuthContext = createContext(null);
+
+/**
+ * Determine whether Simulated Demo Mode is allowed.
+ * Defaults to enabled in development/test and disabled in production (`PROD === true`)
+ * unless explicitly overridden by `VITE_ENABLE_DEMO_MODE`.
+ */
+export function isDemoModeEnabled(env = import.meta.env) {
+  const flag = env?.VITE_ENABLE_DEMO_MODE;
+  if (typeof flag === 'string') {
+    const normalized = flag.trim().toLowerCase();
+    if (normalized === 'true') return true;
+    if (normalized === 'false') return false;
+  }
+  return !Boolean(env?.PROD);
+}
 
 function readStoredDemoSession() {
   try {
@@ -63,23 +78,73 @@ function extractUserFromResponse(data) {
   };
 }
 
-export function AuthProvider({ children, initialUser = undefined }) {
-  const [user, setUser] = useState(() =>
-    initialUser !== undefined ? initialUser : readStoredDemoSession(),
-  );
+export function AuthProvider({
+  children,
+  initialUser = undefined,
+  demoModeEnabled = undefined,
+}) {
+  const isDemoModeAllowed =
+    demoModeEnabled !== undefined ? Boolean(demoModeEnabled) : isDemoModeEnabled();
+
+  const [user, setUser] = useState(() => {
+    if (initialUser !== undefined) {
+      return initialUser;
+    }
+    if (!isDemoModeAllowed) {
+      writeStoredDemoSession(false);
+      return null;
+    }
+    return readStoredDemoSession();
+  });
+
+  const [isHydrating, setIsHydrating] = useState(() => {
+    if (initialUser !== undefined) return false;
+    if (isDemoModeAllowed && readStoredDemoSession()) return false;
+    return true;
+  });
   const [isLoading, setIsLoading] = useState(false);
   const [authError, setAuthError] = useState(null);
+
+  useEffect(() => {
+    if (!isHydrating) return undefined;
+
+    let cancelled = false;
+    authApi
+      .getCurrentUser()
+      .then((data) => {
+        if (cancelled) return;
+        const resolved = extractUserFromResponse(data);
+        setUser(resolved);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setUser(null);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsHydrating(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isHydrating]);
 
   const clearError = useCallback(() => {
     setAuthError(null);
   }, []);
 
   const enterDemoMode = useCallback(() => {
+    if (!isDemoModeAllowed) {
+      setAuthError('Demo Analyst Mode is disabled in this environment.');
+      return null;
+    }
     setAuthError(null);
     writeStoredDemoSession(true);
     setUser(DEMO_ANALYST_USER);
     return DEMO_ANALYST_USER;
-  }, []);
+  }, [isDemoModeAllowed]);
 
   const loginUser = useCallback(async ({ email, password }) => {
     setIsLoading(true);
@@ -153,6 +218,8 @@ export function AuthProvider({ children, initialUser = undefined }) {
       user,
       isAuthenticated: Boolean(user),
       isDemoSession: Boolean(user?.isDemoSession),
+      isDemoModeAllowed,
+      isHydrating,
       isLoading,
       authError,
       loginUser,
@@ -163,6 +230,8 @@ export function AuthProvider({ children, initialUser = undefined }) {
     }),
     [
       user,
+      isDemoModeAllowed,
+      isHydrating,
       isLoading,
       authError,
       loginUser,
